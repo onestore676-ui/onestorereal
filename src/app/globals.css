@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --font-family-display: "Playfair Display", "Georgia", serif;
+  --font-family-sans: "DM Sans", system-ui, sans-serif;
+  --color-cream: #f5f0e8;
+  --color-ink: #1a1a1a;
+  --color-accent: #c9a227;
+  --color-accent-hover: #b8921f;
+  --color-muted: #6b6b6b;
+  --color-border: #e8e4dc;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply antialiased;
+    font-family: var(--font-family-sans);
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+  }
+}
