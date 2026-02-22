@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type AuthModalProps = {
   isOpen: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
+  redirectTo?: string;
 };
 
 type Tab = "signin" | "register";
@@ -40,23 +43,42 @@ function AppleIcon() {
   );
 }
 
-function FacebookIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-    </svg>
-  );
+function getAuthErrorMessage(error: { message?: string } | null): string {
+  if (!error?.message) return "Something went wrong.";
+  const m = error.message.toLowerCase();
+  if (m.includes("invalid login credentials") || m.includes("invalid_credentials"))
+    return "Invalid email or password.";
+  if (m.includes("email not confirmed")) return "Please confirm your email before signing in.";
+  if (m.includes("user already registered") || m.includes("already registered"))
+    return "An account with this email already exists.";
+  if (m.includes("password")) return "Password must be at least 6 characters.";
+  return error.message;
 }
 
-export function AuthModal({ isOpen, onClose }: AuthModalProps) {
+export function AuthModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  redirectTo,
+}: AuthModalProps) {
   const [activeTab, setActiveTab] = useState<Tab>("signin");
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [keepSignedIn, setKeepSignedIn] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const supabase = createClient();
 
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
+      setError(null);
+      setSuccessMessage(null);
     }
     return () => {
       document.body.style.overflow = "";
@@ -65,13 +87,84 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (showForgotPassword) setShowForgotPassword(false);
+        else onClose();
+      }
     };
-    if (isOpen) {
-      window.addEventListener("keydown", handleEscape);
-    }
+    if (isOpen) window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, showForgotPassword]);
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+    if (!supabase) return;
+    setLoading(true);
+    const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+    setLoading(false);
+    if (err) {
+      setError(getAuthErrorMessage(err));
+      return;
+    }
+    onSuccess?.();
+    onClose();
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (!supabase) return;
+    setLoading(true);
+    const { error: err } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName } },
+    });
+    setLoading(false);
+    if (err) {
+      setError(getAuthErrorMessage(err));
+      return;
+    }
+    setSuccessMessage("Check your email to confirm your account.");
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMessage(null);
+    if (!supabase) return;
+    setLoading(true);
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${typeof window !== "undefined" ? window.location.origin : ""}/account`,
+    });
+    setLoading(false);
+    if (err) {
+      setError(getAuthErrorMessage(err));
+      return;
+    }
+    setSuccessMessage("Check your email for a password reset link.");
+  };
+
+  const handleSocialSignIn = async (provider: "google" | "apple") => {
+    setError(null);
+    if (!supabase) return;
+    const { error: err } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: redirectTo || "/" },
+    });
+    if (err) setError(getAuthErrorMessage(err));
+  };
 
   if (!isOpen) return null;
 
@@ -79,168 +172,284 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     <>
       <div
         className="fixed inset-0 bg-[var(--color-ink)]/40 backdrop-blur-sm z-50"
-        onClick={onClose}
+        onClick={() => {
+          if (showForgotPassword) setShowForgotPassword(false);
+          else onClose();
+        }}
         aria-hidden="true"
       />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          className="bg-[var(--color-cream)] rounded-sm w-full max-w-md p-8 shadow-xl pointer-events-auto border border-[var(--color-border)]"
+          className="bg-[var(--color-cream)] rounded-sm w-full max-w-md p-8 shadow-xl pointer-events-auto border border-[var(--color-border)] max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
           aria-labelledby="auth-modal-title"
         >
-          <h2
-            id="auth-modal-title"
-            className="font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--color-ink)] text-center mb-6"
-          >
-            Come on in
-          </h2>
-
-          {/* Tabs */}
-          <div className="flex border-b border-[var(--color-border)] mb-6">
-            <button
-              type="button"
-              onClick={() => setActiveTab("signin")}
-              className={`flex-1 py-3 text-xs font-medium tracking-[0.2em] uppercase transition-colors ${
-                activeTab === "signin"
-                  ? "text-[var(--color-ink)] border-b-2 border-[var(--color-ink)]"
-                  : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("register")}
-              className={`flex-1 py-3 text-xs font-medium tracking-[0.2em] uppercase transition-colors ${
-                activeTab === "register"
-                  ? "text-[var(--color-ink)] border-b-2 border-[var(--color-ink)]"
-                  : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-              }`}
-            >
-              I&apos;m New Here
-            </button>
-          </div>
-
-          {/* Form */}
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            className="space-y-4"
-          >
-            <div>
-              <label htmlFor="auth-email" className="sr-only">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
-            </div>
-            <div>
-              <label htmlFor="auth-password" className="sr-only">
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={keepSignedIn}
-                  onChange={(e) => setKeepSignedIn(e.target.checked)}
-                  className="rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]"
-                />
-                <span className="text-sm text-[var(--color-ink)]">
-                  Keep me signed in
-                </span>
-              </label>
-              <a
-                href="#"
-                className="text-sm text-[var(--color-muted)] hover:text-[var(--color-accent)]"
+          {showForgotPassword ? (
+            <>
+              <h2
+                id="auth-modal-title"
+                className="font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--color-ink)] text-center mb-6"
               >
                 Forgot your password?
-              </a>
-            </div>
+              </h2>
+              <p className="text-sm text-[var(--color-muted)] text-center mb-6">
+                Enter your email and we&apos;ll send you a link to reset your password.
+              </p>
+              <form onSubmit={handleForgotPassword} className="space-y-4">
+                {error && (
+                  <div className="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-sm">
+                    {error}
+                  </div>
+                )}
+                {successMessage && (
+                  <div className="text-sm text-green-700 bg-green-50 px-4 py-2 rounded-sm">
+                    {successMessage}
+                  </div>
+                )}
+                <input
+                  type="email"
+                  placeholder="Email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                />
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotPassword(false)}
+                    className="flex-1 py-3 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors text-sm font-medium"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 py-3 bg-[var(--color-ink)] text-[var(--color-cream)] font-medium text-sm tracking-wider uppercase rounded-sm hover:opacity-90 transition-opacity disabled:opacity-60"
+                  >
+                    {loading ? "Sending…" : "Send reset link"}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <h2
+                id="auth-modal-title"
+                className="font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--color-ink)] text-center mb-6"
+              >
+                Come on in
+              </h2>
 
-            <button
-              type="submit"
-              className="w-full py-4 bg-[var(--color-ink)] text-[var(--color-cream)] font-medium text-sm tracking-wider uppercase rounded-sm hover:opacity-90 transition-opacity"
-            >
-              {activeTab === "signin" ? "Sign In" : "Register"}
-            </button>
-          </form>
-
-          {/* OR divider */}
-          <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-[var(--color-border)]" />
-            <span className="text-sm text-[var(--color-muted)]">OR</span>
-            <div className="flex-1 h-px bg-[var(--color-border)]" />
-          </div>
-
-          {/* Social login */}
-          <div className="space-y-3">
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-3 py-3.5 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors"
-            >
-              <GoogleIcon />
-              <span className="text-sm font-medium">Continue with Google</span>
-            </button>
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-3 py-3.5 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors"
-            >
-              <AppleIcon />
-              <span className="text-sm font-medium">Continue with Apple</span>
-            </button>
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-3 py-3.5 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors"
-            >
-              <FacebookIcon />
-              <span className="text-sm font-medium">Continue with Facebook</span>
-            </button>
-          </div>
-
-          {/* Register / Sign in link */}
-          <p className="mt-6 text-center text-sm text-[var(--color-muted)]">
-            {activeTab === "signin" ? (
-              <>
-                New to OneStore?{" "}
+              <div className="flex border-b border-[var(--color-border)] mb-6">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("register")}
-                  className="text-[var(--color-ink)] hover:underline font-medium"
+                  onClick={() => {
+                    setActiveTab("signin");
+                    setError(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`flex-1 py-3 text-xs font-medium tracking-[0.2em] uppercase transition-colors ${
+                    activeTab === "signin"
+                      ? "text-[var(--color-ink)] border-b-2 border-[var(--color-ink)]"
+                      : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                  }`}
                 >
-                  Register.
+                  Sign In
                 </button>
-              </>
-            ) : (
-              <>
-                Already have an account?{" "}
                 <button
                   type="button"
-                  onClick={() => setActiveTab("signin")}
-                  className="text-[var(--color-ink)] hover:underline font-medium"
+                  onClick={() => {
+                    setActiveTab("register");
+                    setError(null);
+                    setSuccessMessage(null);
+                  }}
+                  className={`flex-1 py-3 text-xs font-medium tracking-[0.2em] uppercase transition-colors ${
+                    activeTab === "register"
+                      ? "text-[var(--color-ink)] border-b-2 border-[var(--color-ink)]"
+                      : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                  }`}
                 >
-                  Sign In.
+                  I&apos;m New Here
                 </button>
-              </>
-            )}
-          </p>
+              </div>
+
+              <form
+                onSubmit={activeTab === "signin" ? handleSignIn : handleSignUp}
+                className="space-y-4"
+              >
+                {error && (
+                  <div className="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-sm">
+                    {error}
+                  </div>
+                )}
+                {successMessage && (
+                  <div className="text-sm text-green-700 bg-green-50 px-4 py-2 rounded-sm">
+                    {successMessage}
+                  </div>
+                )}
+
+                {activeTab === "register" && (
+                  <div>
+                    <label htmlFor="auth-fullname" className="sr-only">
+                      Full name
+                    </label>
+                    <input
+                      id="auth-fullname"
+                      type="text"
+                      placeholder="Full name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="auth-email" className="sr-only">
+                    Email
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    placeholder="Email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="auth-password" className="sr-only">
+                    Password
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required={activeTab === "signin"}
+                    className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                  />
+                </div>
+
+                {activeTab === "register" && (
+                  <div>
+                    <label htmlFor="auth-confirm-password" className="sr-only">
+                      Confirm password
+                    </label>
+                    <input
+                      id="auth-confirm-password"
+                      type="password"
+                      placeholder="Confirm password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      className="w-full px-4 py-3 border border-[var(--color-border)] rounded-sm bg-[var(--color-cream)] text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                    />
+                  </div>
+                )}
+
+                {activeTab === "signin" && (
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={keepSignedIn}
+                        onChange={(e) => setKeepSignedIn(e.target.checked)}
+                        className="rounded border-[var(--color-border)] text-[var(--color-accent)] focus:ring-[var(--color-accent)]"
+                      />
+                      <span className="text-sm text-[var(--color-ink)]">
+                        Keep me signed in
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotPassword(true)}
+                      className="text-sm text-[var(--color-muted)] hover:text-[var(--color-accent)]"
+                    >
+                      Forgot your password?
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-4 bg-[var(--color-ink)] text-[var(--color-cream)] font-medium text-sm tracking-wider uppercase rounded-sm hover:opacity-90 transition-opacity disabled:opacity-60"
+                >
+                  {loading
+                    ? "Please wait…"
+                    : activeTab === "signin"
+                      ? "Sign In"
+                      : "Sign Up"}
+                </button>
+              </form>
+
+              <div className="flex items-center gap-4 my-6">
+                <div className="flex-1 h-px bg-[var(--color-border)]" />
+                <span className="text-sm text-[var(--color-muted)]">OR</span>
+                <div className="flex-1 h-px bg-[var(--color-border)]" />
+              </div>
+
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => handleSocialSignIn("google")}
+                  className="w-full flex items-center justify-center gap-3 py-3.5 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors"
+                >
+                  <GoogleIcon />
+                  <span className="text-sm font-medium">Continue with Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialSignIn("apple")}
+                  className="w-full flex items-center justify-center gap-3 py-3.5 border border-[var(--color-border)] rounded-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors"
+                >
+                  <AppleIcon />
+                  <span className="text-sm font-medium">Continue with Apple</span>
+                </button>
+              </div>
+
+              <p className="mt-6 text-center text-sm text-[var(--color-muted)]">
+                {activeTab === "signin" ? (
+                  <>
+                    New to OneStore?{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("register");
+                        setError(null);
+                        setSuccessMessage(null);
+                      }}
+                      className="text-[var(--color-ink)] hover:underline font-medium"
+                    >
+                      Register.
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("signin");
+                        setError(null);
+                        setSuccessMessage(null);
+                      }}
+                      className="text-[var(--color-ink)] hover:underline font-medium"
+                    >
+                      Sign In.
+                    </button>
+                  </>
+                )}
+              </p>
+            </>
+          )}
         </div>
       </div>
     </>

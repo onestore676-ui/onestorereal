@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
 import { CartLink } from "./CartLink";
 import { AuthModal } from "./AuthModal";
+import { useAuth } from "@/lib/auth-context";
 
 const navLinks = [
   { label: "Women", href: "/shop?category=Women" },
@@ -51,6 +53,24 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { user, profile } = useAuth();
+  const isLoggedIn = !!user;
+
+  useEffect(() => {
+    if (searchParams.get("auth") === "1" && !authOpen) setAuthOpen(true);
+  }, [searchParams, authOpen]);
+
+  const closeAuth = useCallback(() => {
+    setAuthOpen(false);
+    if (searchParams.get("auth") === "1" && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("auth");
+      router.replace(url.pathname + (url.search || ""));
+    }
+  }, [searchParams, router]);
 
   return (
     <header className="bg-[var(--color-cream)] border-b border-[var(--color-border)] sticky top-0 z-50">
@@ -86,14 +106,24 @@ export function Header() {
             >
               <FlagIcon />
             </button>
-            <button
-              type="button"
-              onClick={() => setAuthOpen(true)}
-              aria-label="Account"
-              className="text-[var(--color-ink)] hover:text-[var(--color-accent)] transition-colors"
-            >
-              <UserIcon />
-            </button>
+            {isLoggedIn ? (
+              <Link
+                href="/account"
+                aria-label="Account"
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-[var(--color-accent)]/20 text-[var(--color-ink)] text-xs font-medium hover:bg-[var(--color-accent)]/30 transition-colors border border-[var(--color-accent)]/40"
+              >
+                {(profile?.full_name || user?.email || "?").charAt(0).toUpperCase()}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                aria-label="Account"
+                className="text-[var(--color-ink)] hover:text-[var(--color-accent)] transition-colors"
+              >
+                <UserIcon />
+              </button>
+            )}
             <Link
               href="/wishlist"
               aria-label="Wishlist"
@@ -138,7 +168,12 @@ export function Header() {
         )}
       </div>
 
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal
+        isOpen={authOpen}
+        onClose={closeAuth}
+        onSuccess={closeAuth}
+        redirectTo={pathname || "/"}
+      />
     </header>
   );
 }
