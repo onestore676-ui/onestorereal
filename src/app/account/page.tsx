@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import { formatZAR } from "@/lib/format";
+import { getMapsUrlFromAddress } from "@/lib/stores";
 import type { Database } from "@/types/database";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
@@ -12,10 +15,13 @@ type Order = Database["public"]["Tables"]["orders"]["Row"];
 type SavedPaymentMethod = Database["public"]["Tables"]["saved_payment_methods"]["Row"];
 
 type OrderItem = {
+  id?: string;
   name?: string;
   quantity?: number;
   price?: number;
   image_url?: string;
+  size?: string;
+  color?: string;
 };
 
 export default function AccountPage() {
@@ -29,6 +35,7 @@ export default function AccountPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [showAddCard, setShowAddCard] = useState(false);
   const [newCard, setNewCard] = useState({ card_last_four: "", card_brand: "Visa", is_default: false });
   const [cardSaving, setCardSaving] = useState(false);
@@ -177,6 +184,7 @@ export default function AccountPage() {
   }
 
   if (!user) {
+    router.replace("/?auth=1");
     return null;
   }
 
@@ -212,14 +220,32 @@ export default function AccountPage() {
         ) : (
           <div className="space-y-4">
             {orders.map((order) => {
-              const items = (order.items as OrderItem[]) || [];
+              const orderItems = (order.items as OrderItem[]) || [];
+              const orderNum = (order as { order_number?: string | null }).order_number ?? order.id.slice(0, 8).toUpperCase();
+              const isExpanded = expandedOrderId === order.id;
+              const collectOrder = order as { collect_in_store?: boolean; store_name?: string | null; store_address?: string | null };
+              const isCollect = collectOrder.collect_in_store ?? false;
+              const statusLabel = order.status === "ready_for_collection"
+                ? "Ready for Collection"
+                : order.status === "collected"
+                  ? "Collected"
+                  : order.status;
               return (
                 <div
                   key={order.id}
-                  className="border border-[var(--color-border)] rounded-sm p-6"
+                  className="border border-[var(--color-border)] rounded-sm overflow-hidden"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-                    <div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedOrderId(isExpanded ? null : order.id)
+                    }
+                    className="w-full p-6 text-left flex flex-wrap items-center justify-between gap-4 hover:bg-[var(--color-border)]/30 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="font-[family-name:var(--font-display)] font-semibold text-[var(--color-ink)]">
+                        {orderNum}
+                      </span>
                       <span className="text-xs font-medium tracking-wider uppercase text-[var(--color-muted)]">
                         {new Date(order.created_at).toLocaleDateString("en-US", {
                           month: "short",
@@ -227,22 +253,90 @@ export default function AccountPage() {
                           year: "numeric",
                         })}
                       </span>
-                      <span className="ml-4 px-2 py-0.5 text-xs font-medium bg-[var(--color-border)] rounded-sm capitalize">
-                        {order.status}
+                      <span className="px-2 py-0.5 text-xs font-medium bg-[var(--color-border)] rounded-sm">
+                        {statusLabel}
+                      </span>
+                      {isCollect && collectOrder.store_name && (
+                        <span className="text-xs text-[var(--color-muted)]">
+                          {collectOrder.store_name}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[var(--color-accent)]">
+                        {formatZAR(Number(order.total))}
+                      </span>
+                      <span
+                        className={`transform transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                      >
+                        ▼
                       </span>
                     </div>
-                    <span className="font-semibold text-[var(--color-ink)]">
-                      ${Number(order.total).toFixed(2)}
-                    </span>
-                  </div>
-                  <ul className="text-sm text-[var(--color-muted)] space-y-1">
-                    {items.map((item, i) => (
-                      <li key={i}>
-                        {item.name} × {item.quantity ?? 1}
-                        {item.price != null && ` — $${Number(item.price).toFixed(2)}`}
-                      </li>
-                    ))}
-                  </ul>
+                  </button>
+                  {isExpanded && (
+                    <div className="border-t border-[var(--color-border)] p-6 bg-[var(--color-cream)]/50">
+                      {isCollect && collectOrder.store_name && collectOrder.store_address && (
+                        <div className="mb-4 pb-4 border-b border-[var(--color-border)]">
+                          <p className="text-sm font-medium text-[var(--color-ink)]">
+                            {collectOrder.store_name}
+                          </p>
+                          <p className="text-sm text-[var(--color-muted)]">
+                            {collectOrder.store_address}
+                          </p>
+                          <a
+                            href={getMapsUrlFromAddress(collectOrder.store_address)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-block text-sm font-medium text-[var(--color-accent)] hover:underline"
+                          >
+                            Get Directions
+                          </a>
+                        </div>
+                      )}
+                      <div className="space-y-4">
+                        {orderItems.map((item, i) => (
+                          <div
+                            key={item.id ?? i}
+                            className="flex gap-4 items-center"
+                          >
+                            <div className="relative w-16 h-16 flex-shrink-0 bg-[var(--color-border)] overflow-hidden rounded-sm">
+                              {item.image_url ? (
+                                <Image
+                                  src={item.image_url}
+                                  alt={item.name ?? "Product"}
+                                  fill
+                                  className="object-cover"
+                                  sizes="64px"
+                                />
+                              ) : (
+                                <div className="absolute inset-0 flex items-center justify-center text-[var(--color-muted)] text-xs">
+                                  —
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm text-[var(--color-ink)]">
+                                {item.name}
+                              </p>
+                              {(item.size || item.color) && (
+                                <p className="text-xs text-[var(--color-muted)]">
+                                  {[item.size, item.color].filter(Boolean).join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <p className="text-sm font-medium">
+                                {formatZAR((item.price ?? 0) * (item.quantity ?? 1))}
+                              </p>
+                              <p className="text-xs text-[var(--color-muted)]">
+                                Qty: {item.quantity ?? 1}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

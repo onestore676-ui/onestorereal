@@ -5,6 +5,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, useCallback } from "react";
 import { CartLink } from "./CartLink";
 import { AuthModal } from "./AuthModal";
+import { ThemeToggle } from "./ThemeToggle";
 import { useAuth } from "@/lib/auth-context";
 
 const navLinks = [
@@ -97,8 +98,9 @@ export function Header() {
             OneStore
           </Link>
 
-          {/* Right: flag, account, wishlist, search, cart */}
+          {/* Right: theme, flag, account, wishlist, search, cart */}
           <div className="flex items-center gap-4 flex-1 justify-end">
+            <ThemeToggle />
             <button
               type="button"
               aria-label="Region"

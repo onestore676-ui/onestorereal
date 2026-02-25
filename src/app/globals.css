@@ -9,6 +9,20 @@
   --color-accent-hover: #b8921f;
   --color-muted: #6b6b6b;
   --color-border: #e8e4dc;
+  --color-footer-bg: #1a1a1a;
+  --color-footer-text: #f5f0e8;
+}
+
+/* Dark mode overrides */
+.dark {
+  --color-cream: #121212;
+  --color-ink: #f5f0e8;
+  --color-accent: #d4af37;
+  --color-accent-hover: #e5c04a;
+  --color-muted: #a1a1aa;
+  --color-border: #27272a;
+  --color-footer-bg: #0a0a0a;
+  --color-footer-text: #a1a1aa;
 }
 
 @layer base {

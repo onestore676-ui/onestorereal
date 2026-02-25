@@ -3,7 +3,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { notFound } from "next/navigation";
-import { AddToCartButton } from "./AddToCartButton";
+import { ProductAddToCartForm } from "./ProductAddToCartForm";
+import { formatZAR } from "@/lib/format";
 type Props = {
   params: Promise<{ id: string }>;
 };
@@ -70,11 +71,7 @@ function ProductPlaceholder() {
 }
 
 function ProductContent({ product }: { product: import("@/types/database").Product }) {
-  const formattedPrice = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-  }).format(Number(product.price));
+  const formattedPrice = formatZAR(Number(product.price));
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
@@ -120,9 +117,7 @@ function ProductContent({ product }: { product: import("@/types/database").Produ
               {product.description}
             </p>
           )}
-          <div className="mt-10">
-            <AddToCartButton product={product} />
-          </div>
+          <ProductAddToCartForm product={product} />
         </div>
       </div>
     </div>

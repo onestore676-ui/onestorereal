@@ -1,21 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/types/database";
+import { AddToWishlistButton } from "@/components/AddToWishlistButton";
+import { formatZAR } from "@/lib/format";
 
 type ProductCardProps = {
   product: Product;
 };
 
 export function ProductCard({ product }: ProductCardProps) {
-  const formattedPrice = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-  }).format(Number(product.price));
+  const formattedPrice = formatZAR(Number(product.price));
 
   return (
     <Link href={`/products/${product.id}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden bg-[var(--color-border)]">
+        <div className="absolute top-3 right-3 z-10">
+          <AddToWishlistButton product={product} stopPropagation />
+        </div>
         {product.image_url ? (
           <Image
             src={product.image_url}

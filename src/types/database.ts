@@ -69,6 +69,12 @@ export interface Database {
           total: number;
           items: Json;
           created_at: string;
+          order_number: string | null;
+          delivery_address: Json | null;
+          delivery_method: string | null;
+          collect_in_store: boolean;
+          store_name: string | null;
+          store_address: string | null;
         };
         Insert: {
           id?: string;
@@ -77,6 +83,12 @@ export interface Database {
           total?: number;
           items?: Json;
           created_at?: string;
+          order_number?: string | null;
+          delivery_address?: Json | null;
+          delivery_method?: string | null;
+          collect_in_store?: boolean;
+          store_name?: string | null;
+          store_address?: string | null;
         };
         Update: {
           id?: string;
@@ -85,6 +97,12 @@ export interface Database {
           total?: number;
           items?: Json;
           created_at?: string;
+          order_number?: string | null;
+          delivery_address?: Json | null;
+          delivery_method?: string | null;
+          collect_in_store?: boolean;
+          store_name?: string | null;
+          store_address?: string | null;
         };
       };
       products: {
@@ -100,6 +118,7 @@ export interface Database {
           material: string | null;
           sizes: string[] | null;
           subcategory: string | null;
+          colors: string[] | null;
         };
         Insert: {
           id?: string;
@@ -113,6 +132,7 @@ export interface Database {
           material?: string | null;
           sizes?: string[] | null;
           subcategory?: string | null;
+          colors?: string[] | null;
         };
         Update: {
           id?: string;
@@ -126,6 +146,7 @@ export interface Database {
           material?: string | null;
           sizes?: string[] | null;
           subcategory?: string | null;
+          colors?: string[] | null;
         };
       };
     };

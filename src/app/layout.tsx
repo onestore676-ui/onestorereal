@@ -7,6 +7,8 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { CartProvider } from "@/lib/cart-context";
+import { WishlistProvider } from "@/lib/wishlist-context";
+import { ThemeProvider } from "@/lib/theme-context";
 import { AuthProvider } from "@/lib/auth-context";
 
 const playfair = Playfair_Display({
@@ -32,10 +34,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${playfair.variable} ${dmSans.variable}`}>
+    <html lang="en" className={`${playfair.variable} ${dmSans.variable}`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var t=localStorage.getItem('onestore-theme');document.documentElement.classList.add(t==='dark'?'dark':'light');})();`,
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col">
+        <ThemeProvider>
         <AuthProvider>
         <CartProvider>
+        <WishlistProvider>
           <AnnouncementBar />
           <Suspense fallback={<header className="h-16 bg-[var(--color-cream)] border-b border-[var(--color-border)]" />}>
             <Header />
@@ -43,8 +54,10 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <Footer />
           <FeedbackButton />
+        </WishlistProvider>
         </CartProvider>
         </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
