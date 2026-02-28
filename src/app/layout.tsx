@@ -24,7 +24,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "HELLO DEPLOY TEST",
+  title: "OneStore",
   description: "Thoughtfully selected clothing for women, men, kids, and beauty.",
 };
 
