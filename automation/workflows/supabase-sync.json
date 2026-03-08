@@ -1,0 +1,96 @@
+{
+  "name": "Supabase Sync",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Supabase Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [300, 300],
+      "parameters": {
+        "path": "supabase-event",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Fetch Supabase Data",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [600, 300],
+      "parameters": {}
+    },
+    {
+      "id": "3",
+      "name": "Sync Vendor API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [900, 300],
+      "parameters": {}
+    },
+    {
+      "id": "4",
+      "name": "Sync Analytics API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "parameters": {}
+    },
+    {
+      "id": "5",
+      "name": "Log Event",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1500, 300],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Supabase Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch Supabase Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Supabase Data": {
+      "main": [
+        [
+          {
+            "node": "Sync Vendor API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Vendor API": {
+      "main": [
+        [
+          {
+            "node": "Sync Analytics API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Analytics API": {
+      "main": [
+        [
+          {
+            "node": "Log Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

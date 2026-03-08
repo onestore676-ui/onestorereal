@@ -1,0 +1,109 @@
+{
+  "name": "Abandoned Cart",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Cart Created Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [300, 300],
+      "parameters": {
+        "path": "cart-created",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Delay (3 hours)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [600, 300],
+      "parameters": {}
+    },
+    {
+      "id": "3",
+      "name": "Check Cart Status (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 300],
+      "parameters": {}
+    },
+    {
+      "id": "4",
+      "name": "IF Cart Not Converted",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "parameters": {}
+    },
+    {
+      "id": "5",
+      "name": "Send Abandoned Cart Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1500, 250],
+      "parameters": {}
+    },
+    {
+      "id": "6",
+      "name": "Log Event",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1500, 350],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Cart Created Webhook": {
+      "main": [
+        [
+          {
+            "node": "Delay (3 hours)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay (3 hours)": {
+      "main": [
+        [
+          {
+            "node": "Check Cart Status (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Cart Status (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "IF Cart Not Converted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Cart Not Converted": {
+      "main": [
+        [
+          {
+            "node": "Send Abandoned Cart Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

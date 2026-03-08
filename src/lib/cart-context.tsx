@@ -107,8 +107,8 @@ function cartItemKey(item: CartItem): string {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<CartItem[]>(() => getLocalCart());
+  const [loading, setLoading] = useState(false);
   const supabase = createClient();
 
   const fetchSupabaseCart = useCallback(async () => {
@@ -154,9 +154,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (authLoading) return;
 
     const run = async () => {
-      setLoading(true);
       if (user?.id) {
         const localCart = getLocalCart();
+        if (localCart.length === 0) {
+          setLoading(true);
+        }
         const dbCart = await fetchSupabaseCart();
 
         if (localCart.length > 0) {

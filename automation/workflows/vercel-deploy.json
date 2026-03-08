@@ -1,0 +1,77 @@
+{
+  "name": "Vercel Deploy",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Product Updated Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [300, 300],
+      "parameters": {
+        "path": "product-updated",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "IF product_updated",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [600, 300],
+      "parameters": {}
+    },
+    {
+      "id": "3",
+      "name": "Call Vercel Deploy Hook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [900, 250],
+      "parameters": {}
+    },
+    {
+      "id": "4",
+      "name": "Log Deployment",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1200, 250],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Product Updated Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF product_updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF product_updated": {
+      "main": [
+        [
+          {
+            "node": "Call Vercel Deploy Hook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Vercel Deploy Hook": {
+      "main": [
+        [
+          {
+            "node": "Log Deployment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

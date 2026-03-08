@@ -105,6 +105,32 @@ export interface Database {
           store_address?: string | null;
         };
       };
+      vendors: {
+        Row: {
+          id: string;
+          user_id: string;
+          store_name: string;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          store_name: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          store_name?: string;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
       products: {
         Row: {
           id: string;

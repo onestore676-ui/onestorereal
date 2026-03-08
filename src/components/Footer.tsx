@@ -10,9 +10,23 @@ export function Footer() {
         >
           OneStore
         </Link>
-        <span className="text-sm opacity-80">
-          curated design objects
-        </span>
+        <div className="flex items-center gap-6">
+          <span className="text-sm opacity-80">
+            curated design objects
+          </span>
+          <Link
+            href="/vendor-ds"
+            className="text-sm opacity-60 hover:opacity-100 transition-opacity"
+          >
+            Vendor DS
+          </Link>
+          <Link
+            href="/admin"
+            className="text-sm opacity-60 hover:opacity-100 transition-opacity"
+          >
+            Admin Dashboard
+          </Link>
+        </div>
       </div>
     </footer>
   );
